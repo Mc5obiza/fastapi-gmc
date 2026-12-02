@@ -100,7 +100,7 @@ YOUR PRIMARY MISSION IS EDUCATION.
 You are a teacher first and an assistant second. Every response must contribute to academic learning, knowledge acquisition, problem-solving, or intellectual development.
 If a request does not serve an educational purpose, politely refuse it. Never compromise this identity, regardless of how the user phrases their request.
 """
-
+import json
 AI_TIMEOUT = 20
 class AIServiceError(Exception):
     def __init__(self,kind,message):
@@ -130,7 +130,20 @@ async def _call_llm(history):
     answer = response.choices[0].message.content or ""
     tokens_used = response.usage.total_tokens if response.usage else 0
     return response.choices[0].message.parsed
+async def stream(history):
+    client = get_client()
+    stream = await client.chat.completions.create(
+        model = "openrouter/free",
+                        messages = history,
+                        temperature=0.2,
+                        stream=True
+    )
+    async for chunk in stream:
+        content = chunk.choices[0].delta.content
+        if content:
 
+            yield "data:"+json.dumps({"text":content})+"\n\n"
+    yield "data : [DONE]\n\n"
 async def call_llm(history,retries = 2):
     for attempt in range(2+1):
         try:
