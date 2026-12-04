@@ -24,6 +24,7 @@ def generate_summarize(text,max_bullets):
             temperature = 0.3,
             response_format = SummarizeResponse
         )
+
     except AuthenticationError as ae:
         raise AIServiceError(kind = "auth",message = "Invalid Authentification")
     except RateLimitError as re:
