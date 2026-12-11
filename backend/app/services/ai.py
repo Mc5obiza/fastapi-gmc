@@ -1,8 +1,12 @@
 from openai import AsyncOpenAI, AuthenticationError, RateLimitError,APIConnectionError,InternalServerError
 import os
+from langchain_openai import ChatOpenAI
 from pathlib import Path
 from dotenv import load_dotenv
 from backend.app.routers.models import ChatResponse
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import SystemMessage
+from langchain_core.output_parsers import StrOutputParser
 import asyncio
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 RETRYABLE = (RateLimitError,APIConnectionError,InternalServerError)
@@ -111,51 +115,44 @@ def get_client():
     api_key = os.getenv("OPEN_ROUTER_KEY")
     if not api_key:
         raise AIServiceError(kind="api_key",message="You don t have an API KEY")
-    return AsyncOpenAI(api_key=api_key,base_url="https://openrouter.ai/api/v1")
-async def _call_llm(history):
-    client= get_client()
+    return ChatOpenAI(api_key=api_key,base_url="https://openrouter.ai/api/v1",model="openrouter/free")
+async def call_llm(history,message):
+    llm= get_client()
     try:
-        messages = [{"role":"system","content":SYSTEM_PROMPT}] + history
-        response =await client.beta.chat.completions.parse(
-                model = "openrouter/free",
-                messages = messages,
-                temperature=0.2,
-                response_format=ChatResponse)
+        chat_prompt = ChatPromptTemplate.from_messages([
+            SystemMessage(SYSTEM_PROMPT),
+            MessagesPlaceholder("history"),
+            ("human","{question}")
+        ])
+        chat_chain = chat_prompt | llm.with_structured_output(ChatResponse).with_retry(stop_after_attempt=3)
+        respone = await chat_chain.ainvoke({
+            "history":history,
+            "question":message
+        })
+        return respone
     except AuthenticationError as error:
         raise AIServiceError("auth","Invalid API key")
     except RateLimitError as error:
         raise AIServiceError("rate_limit","Rate limited by the provider")
     except Exception as e:
         raise AIServiceError("Unkown",str(e))
-    answer = response.choices[0].message.content or ""
-    tokens_used = response.usage.total_tokens if response.usage else 0
-    return response.choices[0].message.parsed
-async def stream(history):
-    client = get_client()
-    stream = await client.chat.completions.create(
-        model = "openrouter/free",
-                        messages = history,
-                        temperature=0.2,
-                        stream=True
-    )
-    async for chunk in stream:
-        content = chunk.choices[0].delta.content
+async def stream(history,message):
+    llm = get_client()
+    chat_prompt = ChatPromptTemplate.from_messages([
+                SystemMessage(SYSTEM_PROMPT),
+                MessagesPlaceholder("history"),
+                ("human","{question}")
+            ])
+    chat_chain = chat_prompt | llm.with_retry(stop_after_attempt=3) | StrOutputParser()
+    async for content in chat_chain.astream({
+        "history":history,
+        "question":message
+    }):
         if content:
 
             yield "data:"+json.dumps({"text":content})+"\n\n"
     yield "data : [DONE]\n\n"
-async def call_llm(history,retries = 2):
-    for attempt in range(2+1):
-        try:
-            return await asyncio.wait_for(_call_llm(history),timeout=AI_TIMEOUT)
-        except asyncio.TimeoutError:
-            raise AIServiceError(kind="timeout",message="Time out")
-        except RETRYABLE as error:
-            if attempt == retries:
-                raise AIServiceError(kind="unavailable",message="Unavailable")
-            await asyncio.sleep(2**attempt)
 
 
 
-if __name__ == "__main__":
-    print(call_llm("Explain to me statistics"))
+

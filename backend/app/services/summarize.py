@@ -1,29 +1,25 @@
 from backend.app.routers.models import SummarizeResponse
 from openai import OpenAI,AuthenticationError,RateLimitError
 from .ai import AIServiceError,get_client
-
+from langchain_core.prompts import ChatPromptTemplate
 
 def generate_summarize(text,max_bullets):
     try:
-        user_prompt = f"""
-            You are a professional summarizer.
-            Summarize the given text between ````into bullet points.
-            ``
-            {text}
-            ``
-            Generate a maximum of {max_bullets} bullet points in the summary list.
-            Make it clear, concise, and factually accurate."""
-        client = get_client()
-        response = client.beta.chat.completions.parse(
-            model ="openrouter/free",
-            messages = [{
-                "role":"user",
-                "content":user_prompt
-            }],
-            max_tokens = 3000,
-            temperature = 0.3,
-            response_format = SummarizeResponse
-        )
+        user_prompt = ChatPromptTemplate.from_messages([
+            ("human","""You are a professional summarizer.
+                        Summarize the given text between ````into bullet points.
+                        ``
+                        {text}
+                        ``
+                        Generate a maximum of {max_bullets} bullet points in the summary list.
+                        Make it clear, concise, and factually accurate.""")
+        ])
+        llm = get_client()
+        chain = user_prompt | llm.with_structured_output(SummarizeResponse).with_retry(stop_after_attempt=3)
+        return chain.invoke({
+            "text":text,
+            "max_bullets":max_bullets
+        })
 
     except AuthenticationError as ae:
         raise AIServiceError(kind = "auth",message = "Invalid Authentification")
@@ -31,8 +27,6 @@ def generate_summarize(text,max_bullets):
         raise AIServiceError(kind = "rate_limit",message = "Too many Request Please try later")
     except Exception:
         raise AIServiceError(kind = "unkown",message = "Unexpected Error Please try agin!!!")
-    event = response.choices[0].message.parsed
-    return event
 if __name__ == "__main__":
     text = """
     A volcano is an opening in the Earth's crust that allows hot magma, volcanic ash, and gases to escape from a magma chamber below the surface.

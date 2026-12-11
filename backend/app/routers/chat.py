@@ -22,12 +22,11 @@ async def chat(request:ChatRequest,db:Session = Depends(get_db),
         messages = get_messages(db,request.conversation_id,current_user.id,limit = MAX_MESSAGES)
         history = [{"role":msg.role,"content":msg.content} for msg in messages]
     clean_msg = request.message.strip()
-    messages = history + [{"role":"user","content":clean_msg}]
     if not clean_msg:
         raise HTTPException(status_code=400,
                             detail="Message can not be empty")
     try:
-        result = await call_llm(messages)
+        result = await call_llm(history,clean_msg)
         message_id,conversation_id = add_message(db,current_user.id,"user",clean_msg,conversation_id=request.conversation_id)
         convesation = update_title(db,current_user.id,conversation_id,result.title)
         message_id,conversation_id = add_message(db,current_user.id,"assistant",result.answer,conversation_id=conversation_id,tokens_used=result.tokens_used)
@@ -45,9 +44,8 @@ async def stream_chat(request: ChatRequest,db : Session = Depends(get_db),curren
      if not clean_msg:
           raise HTTPException(status_code=400,
                             detail="Message can not be empty")
-     messages = history + [{"role":"user","content":clean_msg}]
      return StreamingResponse(
-        stream(messages),
+        stream(history,clean_msg),
         media_type = "text/event-stream",
         headers={
              "Connection":"keep-alive",
