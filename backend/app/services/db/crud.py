@@ -201,7 +201,41 @@ def delete_user(db: Session, user_id):
     db.delete(user)
     db.commit()
     return True
+def add_document(db:Session,user_id,filename):
+    document = models.Document(user_id=user_id,filename=filename)
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return document.id
 
+def get_document(db:Session,user_id,document_id):
+    return db.query(models.Document).filter(
+        models.Document.id == document_id,
+        models.Document.user_id == user_id
+    ).first()
+
+def get_all_doucments(db:Session,user_id):
+    return db.query(models.Document).filter(
+        models.Document.user_id == user_id
+    ).all()
+
+def finish_documents(db:Session,document_id,user_id,num_chunks):
+    doucment = get_document(db,user_id,document_id)
+    if doucment is None:
+        raise LookupError("Document not found")
+    doucment.status = "ready"
+    doucment.num_chunks = num_chunks
+    db.commit()
+    db.refresh(doucment)
+    return doucment.id
+
+def delete_document(db: Session, document_id, user_id):
+    document = get_document(db, document_id, user_id)
+    if document is None:
+        raise LookupError("Document not found")
+    db.delete(document)
+    db.commit()
+    return True
 
 if __name__ == "__main__":
     print(add_user(SessionLocal(), "ex@example.com", "123456"))

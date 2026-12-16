@@ -77,3 +77,9 @@ class UserOut(BaseModel):
 class TokenResponse(BaseModel):
     access_token : str
     token_type : str = "bearer"
+
+class DocumentOut(BaseModel):
+    id:int
+    filename:str
+    status:str
+    num_chunks: int

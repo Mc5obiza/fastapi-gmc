@@ -4,11 +4,11 @@ from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field
-from datetime import datetime, timezone
+from datetime import datetime,  timezone
 from pathlib import Path
 from backend.app.routers import quizz
 from backend.app.routers import summarize
-from backend.app.routers import chat, flashcard , conversation
+from backend.app.routers import chat, flashcard , conversation, documents
 from .services.db import models
 from .services.db.database import Base, engine,get_db
 from backend.app.routers import auth
@@ -26,6 +26,7 @@ app.include_router(summarize.router)
 app.include_router(flashcard.router)
 app.include_router(conversation.router)
 app.include_router(auth.router)
+app.include_router(documents.router)
 Base.metadata.create_all(bind=engine)
 # Created an endpoint that runs root function
 @app.get("/")
