@@ -3,12 +3,22 @@ from datetime import datetime
 class ChatRequest(BaseModel):
     message:str = Field(...,min_length=1, max_length=2000)
     conversation_id: int | None = None
+    document_ids : list[int] | None = None
+
+class Sources(BaseModel):
+    filename:str
+    document_id : int
+    page : int
+class LLMChatOutput(BaseModel):
+    title:str
+    answer: str
 class ChatResponse(BaseModel):
     title : str
     answer: str
-    model:str
-    tokens_used:int
+    model:str = "nvidia"
+    tokens_used:int = 0
     conversation_id: int | None = None
+    sources : list[Sources] = []
 
 class QuizzRequest(BaseModel):
     subject:str = Field(...,min_length=2,max_length=100)

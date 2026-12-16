@@ -18,12 +18,12 @@ def add_chunks(user_id,document_id,chunks):
         ids = [
             f"{document_id}:{i}" for i in range(len(chunks))
         ],
-        documents = [c["text"] for c in chunks],
+        documents = [c.page_content for c in chunks],
         metadatas = [
             {
                 "user_id":user_id,
                 "document_id":document_id,
-                "page":c["page"]
+                "page":c.metadata["page"]
             }
             for c in chunks
         ]
@@ -43,7 +43,7 @@ def where(user_id,document_ids):
     ]}
 
 def search(user_id,query,k=5,document_ids = None):
-    result = collection._query(
+    result = collection.query(
         query_texts = [query],
         n_results = k,
         where = where(user_id,document_ids)
@@ -55,7 +55,7 @@ def search(user_id,query,k=5,document_ids = None):
             "document_id":meta["document_id"],
             "distance":dist
         }
-        for text, meta, dist in zip(result["document"][0],result["metadatas"][0],result["distances"][0])
+        for text, meta, dist in zip(result["documents"][0],result["metadatas"][0],result["distances"][0])
     ]
 
 def delete_document(user_id,document_id):

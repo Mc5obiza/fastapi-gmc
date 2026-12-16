@@ -9,6 +9,7 @@ from backend.app.services.db import models
 from backend.app.dependencies import get_current_user
 from sqlalchemy.orm import Session
 from backend.app.services.rate_limit import enforce
+from backend.app.services.rag.retrieval import *
 
 MAX_MESSAGES = 20
 router = APIRouter(prefix="/chat",
@@ -26,14 +27,32 @@ async def chat(request:ChatRequest,db:Session = Depends(get_db),
         raise HTTPException(status_code=400,
                             detail="Message can not be empty")
     try:
-        result = await call_llm(history,clean_msg)
+        context = ""
+        sources = []
+        if request.document_ids:
+            try:
+                filenames = owned_filenames(db,current_user.id,request.document_ids)
+            except LookupError:
+                 raise HTTPException(status_code=404,detail="Document not found")
+            hits = retrieve(current_user.id,clean_msg,request.document_ids)
+            context = build_context(hits,filenames) or "No relevent passage was found"
+            sources = build_sources(hits,filenames)
+        result = await call_llm(history,clean_msg,context)
         message_id,conversation_id = add_message(db,current_user.id,"user",clean_msg,conversation_id=request.conversation_id)
         convesation = update_title(db,current_user.id,conversation_id,result.title)
-        message_id,conversation_id = add_message(db,current_user.id,"assistant",result.answer,conversation_id=conversation_id,tokens_used=result.tokens_used)
+        message_id,conversation_id = add_message(db,current_user.id,"assistant",result.answer,conversation_id=conversation_id)
     except AIServiceError as error:
         raise ai_error_http(error)
     # return ChatResponse(**result)
-    return result
+    return ChatResponse(
+         title=result.title,
+         answer = result.answer,
+         conversation_id=conversation_id,
+         sources = sources
+    )
+
+
+
 @router.post("/stream")
 async def stream_chat(request: ChatRequest,db : Session = Depends(get_db),current_user : models.User = Depends(get_current_user)):
      history = []

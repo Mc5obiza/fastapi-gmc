@@ -17,12 +17,12 @@ MAX_BYTES = 10 * 1024 * 1024
 
 
 @router.post("/", response_model=DocumentOut, status_code=201)
-async def upload_doc(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user), file: UploadFile = File(...)):
+def upload_doc(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user), file: UploadFile = File(...)):
     enforce(f"documents:{current_user.id}", 5, 60)
     name = file.filename or ""
     if not name.lower().endswith(ALLOWED_EXTENSTIONS):
         raise HTTPException(status_code=415,detail="ONLY PDF TEXT OR MARKDOWN ALLOWED")
-    data = await file.read()
+    data = file.file.read()
     if len(data)>MAX_BYTES:
         raise HTTPException(status_code=413, detail="File is too large")
     try:
