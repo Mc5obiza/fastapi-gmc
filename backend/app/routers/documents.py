@@ -8,6 +8,7 @@ from backend.app.services.db import models
 from backend.app.services.rag.chunking import chunk_pages
 from backend.app.services.rag.extract import extract_pages
 from backend.app.services.rate_limit import enforce
+from backend.app.services.rag import store
 
 router = APIRouter(prefix="/documents", tags=["Document"])
 
@@ -30,6 +31,7 @@ async def upload_doc(db: Session = Depends(get_db), current_user: models.User = 
         raise HTTPException(status_code=422, detail=str(error))
     document_id = crud.add_document(db, current_user.id, name)
     document_id = crud.finish_documents(db, document_id, current_user.id, len(chunks))
+    store.add_chunks(current_user.id,document_id,chunks)
     document = crud.get_document(db,current_user.id,document_id)
     return DocumentOut(
         id = document_id,
