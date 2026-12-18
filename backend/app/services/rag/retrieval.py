@@ -36,3 +36,7 @@ def build_sources(hits, filenames):
     )
     for document_id, page in unique
     ]
+def grounding(context):
+    if not context:
+        return ""
+    return f"Write ONLY from the following material and do not use outside facts\n{context}"

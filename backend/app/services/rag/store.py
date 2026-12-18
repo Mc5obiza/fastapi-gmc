@@ -59,4 +59,18 @@ def search(user_id,query,k=5,document_ids = None):
     ]
 
 def delete_document(user_id,document_id):
-    collection._delete(where = where(user_id,[document_id]))
+    collection.delete(where = where(user_id,[document_id]))
+
+def get_document_chunks(user_id, document_id,limit = 12):
+    result = collection.get(where=where(user_id,[document_id]),
+                            include=['documents','metadatas'])
+    chunks = [
+        {
+            "text":text,
+            "page":meta["page"],
+            "document_id":document_id
+        }
+        for text,meta in zip(result["documents"],result["metadatas"])
+    ]
+    step = max(1,len(chunks)//limit)
+    return chunks[::step][:limit]

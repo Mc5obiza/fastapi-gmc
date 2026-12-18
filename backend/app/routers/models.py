@@ -35,7 +35,7 @@ class QuizzResponse(BaseModel):
     topic : str
     nb_questions : int
     quizz : list[Quizz]
-
+    document_ids : list[int] | None = None
 class QuizDetailResponse(BaseModel):
     id: int
     topic: str
@@ -45,6 +45,7 @@ class QuizDetailResponse(BaseModel):
 class FlashCardDeckSummary(BaseModel):
     id: int
     title: str
+    document_ids : list[int] | None = None
 
 class SummarizeRequest(BaseModel):
     text: str = Field(min_length=20, max_length=5000)
